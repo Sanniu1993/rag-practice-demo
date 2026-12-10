@@ -1,0 +1,5 @@
+
+
+
+class InvalidSearchKeywordError(Exception):
+    pass

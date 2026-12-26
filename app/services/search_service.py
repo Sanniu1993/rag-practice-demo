@@ -5,14 +5,28 @@ from app.core.exceptions import InvalidSearchKeywordError
 
 
 
-def match_chunks_by_keyword(
+def parse_keywords(text: str) -> list[str]:
+    keywords: list[str] = []
+
+    for word in text.split():
+        if word not in keywords:
+            keywords.append(word)
+
+    if not keywords:
+        raise InvalidSearchKeywordError(
+            "关键词不能只包含空白字符"
+        )
+
+    return keywords
+
+def match_chunks_by_keywords(
     chunks: list[DocumentChunk],
-    keyword: str,
+    keywords: list[str],
 ) -> list[DocumentChunk]:
     matched_chunks: list[DocumentChunk] = []
 
     for chunk in chunks:
-        if keyword in chunk.content:
+        if all(word in chunk.content for word in keywords):
             matched_chunks.append(chunk)
 
     return matched_chunks
@@ -20,21 +34,18 @@ def match_chunks_by_keyword(
 
 def search_demo_documents(keyword: str) -> KeywordSearchResponse:
     normalized_keyword = keyword.strip()
-
-    if not normalized_keyword:
-        raise InvalidSearchKeywordError(
-            "关键词不能只包含空白字符"
-        )
+    keywords = parse_keywords(normalized_keyword)
 
     document = preview_demo_document()
 
-    matched_chunks = match_chunks_by_keyword(
+    matched_chunks = match_chunks_by_keywords(
         chunks=document.chunks,
-        keyword=normalized_keyword,
+        keywords=keywords,
     )
 
     return KeywordSearchResponse(
         keyword=normalized_keyword,
+        keywords=keywords,
         matched_count=len(matched_chunks),
         chunks=matched_chunks,
     )

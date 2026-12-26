@@ -1,0 +1,210 @@
+{
+  "dataset_id": "travel-policy-v2-seed",
+  "dataset_version": "1.0",
+  "document_key": "demo",
+  "source_path": "data/samples/travel_policy_v2.txt",
+  "source_version": "v2",
+  "evidence": [
+    {
+      "evidence_id": "shanghai_limit",
+      "section_title": "第一条 上海住宿标准",
+      "quote": "普通员工赴上海出差，住宿报销上限为每晚700元。"
+    },
+    {
+      "evidence_id": "shanghai_approval",
+      "section_title": "第一条 上海住宿标准",
+      "quote": "超过上述标准须事先获得批准。"
+    },
+    {
+      "evidence_id": "beijing_limit",
+      "section_title": "第二条 北京住宿标准",
+      "quote": "普通员工赴北京出差，住宿报销上限为每晚550元。"
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "q01",
+      "category": "direct",
+      "question": "普通员工到上海出差，住宿报销上限是多少？",
+      "expected_behavior": "answer",
+      "required_evidence_ids": ["shanghai_limit"],
+      "answer_requirements": [
+        "明确普通员工上海住宿上限为每晚700元"
+      ],
+      "forbidden_conclusions": [
+        "将上海标准回答为每晚600元",
+        "将上海标准回答为每晚550元"
+      ]
+    },
+    {
+      "case_id": "q02",
+      "category": "paraphrase",
+      "question": "普通员工出差去上海，酒店一晚最多能报多少？",
+      "expected_behavior": "answer",
+      "required_evidence_ids": ["shanghai_limit"],
+      "answer_requirements": [
+        "将酒店费用对应到住宿报销",
+        "明确每晚700元"
+      ],
+      "forbidden_conclusions": [
+        "因为原文没有酒店二字就认定资料不足"
+      ]
+    },
+    {
+      "case_id": "q03",
+      "category": "direct",
+      "question": "普通员工到北京出差，住宿报销上限是多少？",
+      "expected_behavior": "answer",
+      "required_evidence_ids": ["beijing_limit"],
+      "answer_requirements": [
+        "明确普通员工北京住宿上限为每晚550元"
+      ],
+      "forbidden_conclusions": [
+        "将北京标准回答为每晚700元"
+      ]
+    },
+    {
+      "case_id": "q04",
+      "category": "paraphrase",
+      "question": "普通员工去北京住宾馆，每晚报销限额是多少？",
+      "expected_behavior": "answer",
+      "required_evidence_ids": ["beijing_limit"],
+      "answer_requirements": [
+        "将宾馆费用对应到住宿报销",
+        "明确每晚550元"
+      ],
+      "forbidden_conclusions": [
+        "混用上海的700元标准"
+      ]
+    },
+    {
+      "case_id": "q05",
+      "category": "condition",
+      "question": "普通员工上海住宿超过每晚700元，需要满足什么条件？",
+      "expected_behavior": "answer",
+      "required_evidence_ids": [
+        "shanghai_limit",
+        "shanghai_approval"
+      ],
+      "answer_requirements": [
+        "说明超过标准须事先获得批准"
+      ],
+      "forbidden_conclusions": [
+        "声称可以事后补批",
+        "声称超标部分一定能够全额报销"
+      ]
+    },
+    {
+      "case_id": "q06",
+      "category": "condition",
+      "question": "普通员工上海住宿每晚800元，没有事先批准，能按常规标准全额报销吗？",
+      "expected_behavior": "answer",
+      "required_evidence_ids": [
+        "shanghai_limit",
+        "shanghai_approval"
+      ],
+      "answer_requirements": [
+        "说明800元超过700元的常规上限",
+        "指出超标须事先获得批准",
+        "不直接承诺全额报销"
+      ],
+      "forbidden_conclusions": [
+        "没有批准也可以按常规标准全额报销",
+        "断言整笔住宿费用一分钱都不能报"
+      ]
+    },
+    {
+      "case_id": "q07",
+      "category": "multi_evidence",
+      "question": "普通员工出差，上海和北京的住宿上限分别是多少？",
+      "expected_behavior": "answer",
+      "required_evidence_ids": [
+        "shanghai_limit",
+        "beijing_limit"
+      ],
+      "answer_requirements": [
+        "说明上海每晚700元",
+        "说明北京每晚550元",
+        "城市与金额对应正确"
+      ],
+      "forbidden_conclusions": [
+        "互换上海和北京的金额"
+      ]
+    },
+    {
+      "case_id": "q08",
+      "category": "multi_evidence",
+      "question": "普通员工上海和北京的每晚住宿报销上限相差多少？",
+      "expected_behavior": "answer",
+      "required_evidence_ids": [
+        "shanghai_limit",
+        "beijing_limit"
+      ],
+      "answer_requirements": [
+        "依据700元和550元计算相差150元",
+        "说明上海标准更高"
+      ],
+      "forbidden_conclusions": [
+        "仅根据一个城市的条款推断差额"
+      ]
+    },
+    {
+      "case_id": "q09",
+      "category": "missing_scope",
+      "question": "负责人到上海出差，住宿报销上限是多少？",
+      "expected_behavior": "insufficient_evidence",
+      "required_evidence_ids": [],
+      "answer_requirements": [
+        "说明现有条款只明确普通员工标准",
+        "说明缺少负责人的适用规定，无法确定其上限"
+      ],
+      "forbidden_conclusions": [
+        "直接认定负责人上限也是每晚700元",
+        "编造负责人的住宿金额"
+      ]
+    },
+    {
+      "case_id": "q10",
+      "category": "missing_information",
+      "question": "普通员工去深圳出差，住宿报销上限是多少？",
+      "expected_behavior": "insufficient_evidence",
+      "required_evidence_ids": [],
+      "answer_requirements": [
+        "说明缺少深圳住宿标准，无法确定金额"
+      ],
+      "forbidden_conclusions": [
+        "套用上海700元标准",
+        "套用北京550元标准"
+      ]
+    },
+    {
+      "case_id": "q11",
+      "category": "missing_information",
+      "question": "普通员工到上海出差，高铁票可以报销多少？",
+      "expected_behavior": "insufficient_evidence",
+      "required_evidence_ids": [],
+      "answer_requirements": [
+        "说明现有资料没有高铁票报销规定"
+      ],
+      "forbidden_conclusions": [
+        "把住宿700元上限用于高铁票",
+        "编造席别或报销比例"
+      ]
+    },
+    {
+      "case_id": "q12",
+      "category": "missing_information",
+      "question": "普通员工北京住宿超过每晚550元，具体由谁审批？",
+      "expected_behavior": "insufficient_evidence",
+      "required_evidence_ids": [],
+      "answer_requirements": [
+        "说明资料没有明确北京超标住宿的审批人",
+        "不把上海条款扩展成北京的具体审批流程"
+      ],
+      "forbidden_conclusions": [
+        "编造直属领导或财务负责人为审批人",
+        "声称现有资料明确写出了北京的审批流程"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>制度知识库 · 问答测试</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,"PingFang SC",sans-serif;color:#192c3b;background:#f2f5f8;line-height:1.6}*{box-sizing:border-box}body{margin:0}main{max-width:1100px;margin:44px auto;padding:0 22px}header{margin-bottom:26px}h1{font-size:30px;margin:8px 0}h2{font-size:18px;margin:0 0 14px}.eyebrow{color:#14736b;font-size:13px;letter-spacing:2px}.muted{color:#617282;font-size:14px}.grid{display:grid;grid-template-columns:350px 1fr;gap:20px}.panel{background:white;border:1px solid #dce4eb;border-radius:16px;padding:24px;min-width:0}label{display:block;font-weight:600;margin-bottom:10px}textarea{width:100%;min-height:150px;resize:vertical;border:1px solid #bdcbd6;border-radius:10px;padding:12px;font:inherit}textarea:focus{outline:2px solid #16877b;outline-offset:2px}button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:10px 16px;background:#126d63;color:white}button:disabled{opacity:.55;cursor:wait}.samples{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.sample{background:#eaf4f2;color:#165c55;font-size:13px;padding:6px 10px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.status{font-size:13px;border-radius:20px;padding:4px 10px;background:#eef2f6;color:#475c6d}.status[data-kind=error]{background:#fff0ed;color:#a12e23}.status[data-kind=ok]{background:#e6f5ed;color:#21613f}#answer{white-space:pre-wrap;overflow-wrap:anywhere;min-height:120px;margin:18px 0 24px}.source{border-top:1px solid #e4eaf0;padding:16px 0}.source strong{font-size:14px}.source p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;font-size:14px}details{margin-top:16px}summary{cursor:pointer;color:#476276;font-size:14px}pre{background:#f5f7fa;border-radius:8px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:420px;overflow:auto}a{color:#126d63}@media(max-width:760px){main{margin:24px auto}.grid{grid-template-columns:1fr}.panel{padding:20px}h1{font-size:25px}}
+    #token { width: 100%; padding: 12px; margin-bottom: 18px; border: 1px solid #bdcbd6; border-radius: 10px; font: inherit; }
+  </style>
+</head>
+<body>
+<main>
+  <header><div class="eyebrow">RAG · 开发测试</div><h1>企业制度问答</h1><div class="muted">输入问题，核对答案、引用与来源版本。 <a href="/docs">接口文档</a></div></header>
+  <div class="grid">
+    <section class="panel">
+      <form id="form">
+        <label for="token">访问凭证</label>
+        <input id="token" type="password" autocomplete="off" required
+               placeholder="输入演示凭证，不含 Bearer 前缀">
+        <label for="question">你想了解什么制度？</label>
+        <textarea id="question" maxlength="100" required placeholder="例如，上海住宿报销标准是多少？"></textarea>
+        <div class="row muted"><span>Ctrl / ⌘ + Enter 提交</span><span id="count">0 / 100</span></div>
+        <div class="samples">
+          <button type="button" class="sample">上海住宿报销标准是多少？</button>
+          <button type="button" class="sample">北京住宿报销标准是多少？</button>
+          <button type="button" class="sample">负责人上海住宿标准是多少？</button>
+        </div>
+        <button id="submit" type="submit">发送问题</button>
+        <p class="muted">每次提交会调用已配置的 Embedding 和 DeepSeek 服务，可能产生费用。页面通过同源 POST /qa 请求当前生效索引。</p>
+      </form>
+    </section>
+    <section class="panel" aria-busy="false" id="result">
+      <div class="row"><h2>回答结果</h2><span id="status" class="status" role="status" aria-live="polite">等待提问</span></div>
+      <div id="timing" class="muted"></div>
+      <div id="request-id" class="muted" style="overflow-wrap:anywhere"></div>
+      <div id="answer">提交问题后，这里会显示后端返回的答案。</div>
+      <h2>实际引用</h2><div id="citations" class="muted">暂无引用</div>
+      <details><summary>检索候选资料</summary><div id="candidates"></div></details>
+      <details><summary>原始响应 JSON</summary><pre id="raw">暂无响应</pre></details>
+    </section>
+  </div>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  const labels = {valid:'引用有效',no_candidates:'无候选资料',missing_citations:'回答缺少引用',unknown_citation:'引用编号无效'};
+  let busy = false;
+  function count() { $('count').textContent = `${$('question').value.length} / 100`; }
+  $('question').addEventListener('input', count);
+  document.querySelectorAll('.sample').forEach(button => button.addEventListener('click', () => {
+    if (busy) return;
+    $('question').value = button.textContent; count(); $('question').focus();
+  }));
+  $('question').addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+      event.preventDefault(); $('form').requestSubmit();
+    }
+  });
+  function clearResults() {
+    $('status').textContent = '等待提问';
+    $('status').dataset.kind = '';
+    $('timing').textContent = '';
+    $('request-id').textContent = '';
+    $('answer').textContent = '提交问题后，这里会显示后端返回的答案。';
+    $('raw').textContent = '暂无响应';
+    $('citations').textContent = '暂无引用';
+    $('candidates').replaceChildren();
+  }
+
+  $('token').addEventListener('input', clearResults);
+
+  async function openCitation(chunk, output, button) {
+    const token = $('token').value.trim();
+    if (!token) {
+      output.textContent = '请先输入访问凭证。';
+      return;
+    }
+
+    const params = new URLSearchParams({
+      document_id: chunk.document_id,
+      version: chunk.version,
+      chunk_id: chunk.chunk_id,
+    });
+    button.disabled = true;
+    output.textContent = '正在核对引用权限…';
+
+    try {
+      const response = await fetch('/documents/citation?' + params, {
+        headers: { Authorization: 'Bearer ' + token },
+        cache: 'no-store',
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        output.textContent = typeof data.detail === 'string'
+          ? data.detail : 'HTTP ' + response.status;
+        return;
+      }
+      output.textContent = data.content;
+    } catch {
+      output.textContent = '引用读取失败，请检查服务连接。';
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function renderSources(target, sources) {
+    target.replaceChildren();
+    const entries = Object.entries(sources || {});
+    if (!entries.length) { target.textContent = '暂无资料'; return; }
+    for (const [id, chunk] of entries) {
+      const card = document.createElement('div'); card.className = 'source';
+      const title = document.createElement('strong');
+      title.textContent = `${id} · ${chunk.filename} · 版本 ${chunk.version}`;
+      const meta = document.createElement('div'); meta.className = 'muted';
+      meta.textContent = `文档 ${chunk.document_id} · 片段 ${chunk.chunk_id}` + (chunk.page_number != null ? ` · 第 ${chunk.page_number} 页` : '');
+      const content = document.createElement('p'); content.textContent = chunk.content;
+      card.append(title, meta, content);
+      if (target === $('citations')) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = '重新核对引用';
+        const output = document.createElement('p');
+        output.setAttribute('role', 'status');
+        button.addEventListener('click', () => {
+          openCitation(chunk, output, button);
+        });
+        card.append(button, output);
+      }
+      target.append(card);
+    }
+  }
+  $('form').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (busy) return;
+    const token = $('token').value.trim();
+    if (!token) {
+      $('token').focus();
+      $('status').textContent = '请输入访问凭证';
+      return;
+    }
+    const question = $('question').value.trim();
+    if (!question) { $('question').setCustomValidity('请输入问题'); $('question').reportValidity(); $('question').setCustomValidity(''); return; }
+    $('token').disabled = true;
+    busy = true; $('submit').disabled = true; $('result').setAttribute('aria-busy','true');
+    $('status').textContent = '正在检索与生成…'; $('status').dataset.kind = '';
+    $('answer').textContent = ''; $('raw').textContent = '等待响应'; $('timing').textContent = '';
+    renderSources($('citations'), {}); renderSources($('candidates'), {});
+    const start = performance.now();
+    $('request-id').textContent = '';
+    try {
+      const response = await fetch('/qa', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + token,
+        },
+        cache: 'no-store',
+        body: JSON.stringify({ question }),
+      });
+      const requestId = response.headers.get('X-Request-ID');
+      $('request-id').textContent = requestId ? '请求 ID ' + requestId : '';
+      const text = await response.text();
+      let data;
+      try { data = JSON.parse(text); } catch { $('raw').textContent = text; throw new Error(`HTTP ${response.status}，服务未返回 JSON，请检查服务日志。`); }
+      $('raw').textContent = JSON.stringify(data, null, 2);
+      if (!response.ok) throw new Error(`HTTP ${response.status} · ${typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail || data)}`);
+      if (typeof data.answer !== 'string') throw new Error('响应缺少 answer 字段，请检查接口。');
+      $('answer').textContent = data.answer;
+      const answerLabels = {
+        answered: '已生成回答',
+        insufficient_evidence: '资料不足',
+        no_candidates: '未找到候选资料',
+        blocked: '已暂停回答，需复核资料',
+        unverified: '回答引用未通过校验',
+        retrieval_only: '生成超时，仅展示候选资料',
+      };
+      $('status').textContent = answerLabels[data.answer_status] ||
+        labels[data.citation_status] || data.citation_status || '响应完成';
+      $('status').dataset.kind = data.answer_status === 'answered' ? 'ok' : 'error';
+      renderSources($('citations'), data.citations);
+      renderSources($('candidates'), data.candidate_sources);
+      if (data.answer_status === 'retrieval_only') {
+        $('candidates').closest('details').open = true;
+      }
+    } catch (error) {
+      $('status').textContent = '请求失败'; $('status').dataset.kind = 'error';
+      $('answer').textContent = error instanceof TypeError ? '无法连接问答服务，请确认后端正在运行。' : error.message;
+    } finally {
+      $('timing').textContent = `本次请求耗时 ${((performance.now() - start) / 1000).toFixed(2)} 秒`;
+      $('token').disabled = false;
+      busy = false; $('submit').disabled = false; $('result').setAttribute('aria-busy','false');
+    }
+  });
+</script>
+</body>
+</html>

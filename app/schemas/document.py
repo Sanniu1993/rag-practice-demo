@@ -8,7 +8,7 @@ class DocumentChunk(BaseModel):
     version: str
     filename: str
     content: str
-
+    page_number: int | None = None
 
 class DocumentPreview(BaseModel):
     document_id: str
@@ -17,3 +17,6 @@ class DocumentPreview(BaseModel):
     content: str
     chunk_count: int
     chunks: list[DocumentChunk]
+
+class PdfDocumentPreview(DocumentPreview):
+    empty_pages: list[int]
